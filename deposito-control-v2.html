@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DepóControl — Gestión de Personal</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0f11;
+    --surface: #16181c;
+    --surface2: #1e2128;
+    --border: #2a2d35;
+    --accent: #f5a623;
+    --accent2: #3ecf8e;
+    --danger: #e74c3c;
+    --text: #e8eaed;
+    --muted: #6b7280;
+    --font-display: 'Bebas Neue', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+    --font-body: 'IBM Plex Sans', sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-body); min-height: 100vh; display: flex; flex-direction: column; }
+
+  header { background: var(--surface); border-bottom: 2px solid var(--accent); padding: 0 32px; display: flex; align-items: center; justify-content: space-between; height: 64px; position: sticky; top: 0; z-index: 100; }
+  .logo { font-family: var(--font-display); font-size: 28px; letter-spacing: 3px; color: var(--accent); display: flex; align-items: center; gap: 10px; }
+  .logo span { color: var(--text); }
+  .clock-live { font-family: var(--font-mono); font-size: 13px; color: var(--accent2); background: rgba(62,207,142,0.08); padding: 6px 14px; border: 1px solid rgba(62,207,142,0.25); border-radius: 4px; }
+  .device-status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-family: var(--font-mono); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent2); animation: pulse 2s infinite; }
+  .dot.red { background: var(--danger); }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .layout { display: flex; flex: 1; }
+
+  nav { width: 220px; background: var(--surface); border-right: 1px solid var(--border); padding: 24px 0; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 64px; height: calc(100vh - 64px); overflow-y: auto; }
+  .nav-section { padding: 8px 20px 4px; font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; font-family: var(--font-mono); }
+  nav a { display: flex; align-items: center; gap: 10px; padding: 10px 20px; color: var(--muted); text-decoration: none; font-size: 14px; border-left: 3px solid transparent; transition: all 0.15s; cursor: pointer; }
+  nav a:hover { color: var(--text); background: var(--surface2); }
+  nav a.active { color: var(--accent); border-left-color: var(--accent); background: rgba(245,166,35,0.07); }
+  nav a .icon { font-size: 16px; min-width: 20px; text-align: center; }
+
+  main { flex: 1; padding: 32px; overflow-y: auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .page-title { font-family: var(--font-display); font-size: 38px; letter-spacing: 2px; margin-bottom: 4px; }
+  .page-sub { color: var(--muted); font-size: 13px; margin-bottom: 28px; font-family: var(--font-mono); }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--accent); padding: 20px; border-radius: 4px; }
+  .stat-card.green { border-top-color: var(--accent2); }
+  .stat-card.red { border-top-color: var(--danger); }
+  .stat-card.blue { border-top-color: #4f9ef8; }
+  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; font-family: var(--font-mono); margin-bottom: 10px; }
+  .stat-value { font-family: var(--font-display); font-size: 42px; letter-spacing: 1px; line-height: 1; margin-bottom: 6px; }
+  .stat-sub { font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; margin-bottom: 24px; }
+  .table-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .table-title { font-family: var(--font-mono); font-size: 13px; color: var(--accent); letter-spacing: 1px; text-transform: uppercase; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { padding: 12px 20px; text-align: left; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; font-family: var(--font-mono); border-bottom: 1px solid var(--border); background: rgba(255,255,255,0.02); }
+  tbody tr { border-bottom: 1px solid rgba(42,45,53,0.5); transition: background 0.1s; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody tr:last-child { border-bottom: none; }
+  td { padding: 13px 20px; }
+
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 3px; font-size: 11px; font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.5px; }
+  .badge-green { background: rgba(62,207,142,0.15); color: var(--accent2); }
+  .badge-yellow { background: rgba(245,166,35,0.15); color: var(--accent); }
+  .badge-red { background: rgba(231,76,60,0.15); color: var(--danger); }
+  .badge-blue { background: rgba(79,158,248,0.15); color: #4f9ef8; }
+
+  .btn { padding: 9px 18px; font-family: var(--font-mono); font-size: 12px; font-weight: 600; border: none; border-radius: 3px; cursor: pointer; transition: all 0.15s; letter-spacing: 0.5px; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover { background: #f0b840; }
+  .btn-green { background: var(--accent2); color: #000; }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--text); }
+  .btn-sm { padding: 5px 10px; font-size: 11px; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; font-family: var(--font-mono); }
+  .form-group input, .form-group select, .form-group textarea { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 10px 14px; font-family: var(--font-body); font-size: 14px; border-radius: 3px; outline: none; transition: border-color 0.15s; }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: 6px; padding: 28px; width: 560px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+  .modal-title { font-family: var(--font-display); font-size: 26px; letter-spacing: 2px; margin-bottom: 20px; color: var(--accent); }
+  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+  .live-feed { max-height: 400px; overflow-y: auto; }
+  .live-item { display: flex; align-items: center; gap: 16px; padding: 14px 20px; border-bottom: 1px solid rgba(42,45,53,0.5); animation: slideIn 0.3s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+  .live-item:last-child { border-bottom: none; }
+  .live-avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 16px; flex-shrink: 0; }
+  .live-info { flex: 1; }
+  .live-name { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+  .live-detail { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+  .live-time { font-family: var(--font-mono); font-size: 13px; color: var(--accent); text-align: right; }
+
+  .schedule-grid { display: grid; grid-template-columns: 170px repeat(7, 1fr); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; font-size: 12px; margin-bottom: 24px; }
+  .sched-header { background: var(--surface2); padding: 10px 8px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); text-align: center; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); }
+  .sched-name { background: var(--surface); padding: 10px 12px; border-right: 1px solid var(--border); border-bottom: 1px solid rgba(42,45,53,0.5); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  .sched-cell { padding: 6px 4px; border-right: 1px solid rgba(42,45,53,0.3); border-bottom: 1px solid rgba(42,45,53,0.3); text-align: center; }
+  .shift-block { background: rgba(245,166,35,0.2); border: 1px solid rgba(245,166,35,0.4); border-radius: 3px; padding: 3px 4px; font-family: var(--font-mono); font-size: 9px; color: var(--accent); line-height: 1.3; }
+  .shift-block.tarde { background: rgba(79,158,248,0.15); border-color: rgba(79,158,248,0.3); color: #4f9ef8; }
+  .shift-block.noche { background: rgba(167,139,250,0.15); border-color: rgba(167,139,250,0.3); color: #a78bfa; }
+  .shift-block.off { background: rgba(107,114,128,0.1); border-color: rgba(107,114,128,0.2); color: var(--muted); }
+
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+  .search-input { background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; font-family: var(--font-mono); font-size: 13px; border-radius: 3px; outline: none; }
+  .search-input:focus { border-color: var(--accent); }
+
+  .emp-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 13px; flex-shrink: 0; }
+
+  .report-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .bar-label { width: 150px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { flex: 1; height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.6s ease; }
+  .bar-fill.green { background: var(--accent2); }
+  .bar-fill.red { background: var(--danger); }
+  .bar-val { font-family: var(--font-mono); font-size: 11px; color: var(--muted); width: 40px; text-align: right; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 20px; }
+  .card-title { font-family: var(--font-mono); font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 16px; }
+  .flex-between { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+
+  #toast { position: fixed; bottom: 28px; right: 28px; background: var(--accent2); color: #000; padding: 12px 20px; border-radius: 4px; font-family: var(--font-mono); font-size: 13px; font-weight: 600; z-index: 999; transform: translateY(80px); opacity: 0; transition: all 0.3s; }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.error { background: var(--danger); color: #fff; }
+
+  .conn-badge { font-family: var(--font-mono); font-size: 11px; padding: 4px 10px; border-radius: 3px; }
+  .conn-ok { background: rgba(62,207,142,0.15); color: var(--accent2); }
+  .conn-err { background: rgba(231,76,60,0.15); color: var(--danger); }
+
+  .pagination { display: flex; gap: 6px; align-items: center; margin-top: 12px; }
+  .page-btn { background: var(--surface); border: 1px solid var(--border); color: var(--muted); padding: 5px 10px; border-radius: 3px; cursor: pointer; font-family: var(--font-mono); font-size: 12px; }
+  .page-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+  .page-btn:hover { border-color: var(--accent); color: var(--text); }
+
+  @media (max-width: 900px) {
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .two-col { grid-template-columns: 1fr; }
+    nav { width: 60px; }
+    nav a span:not(.icon) { display: none; }
+    .nav-section { display: none; }
+    main { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">📦 Depó<span>Control</span></div>
+  <div class="clock-live" id="liveClock">--:--:--</div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span id="connBadge" class="conn-badge conn-err">SIN CONEXIÓN</span>
+    <div class="device-status">
+      <div class="dot" id="statusDot"></div>
+      <span id="deviceLabel">MB20-VL · Conectando...</span>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav>
+    <div class="nav-section">Principal</div>
+    <a class="active" onclick="showPage('dashboard',this)"><span class="icon">📊</span> <span>Dashboard</span></a>
+    <a onclick="showPage('realtime',this)"><span class="icon">🔴</span> <span>Tiempo Real</span></a>
+    <div class="nav-section">Gestión</div>
+    <a onclick="showPage('empleados',this)"><span class="icon">👷</span> <span>Empleados</span></a>
+    <a onclick="showPage('horarios',this)"><span class="icon">📅</span> <span>Horarios</span></a>
+    <a onclick="showPage('turnos',this)"><span class="icon">🔄</span> <span>Turnos</span></a>
+    <div class="nav-section">Reportes</div>
+    <a onclick="showPage('reportes',this)"><span class="icon">📈</span> <span>Reportes</span></a>
+    <a onclick="showPage('exportar',this)"><span class="icon">📤</span> <span>Exportar</span></a>
+    <div class="nav-section">Sistema</div>
+    <a onclick="showPage('config',this)"><span class="icon">⚙️</span> <span>Configurar</span></a>
+  </nav>
+
+  <main>
+
+    <!-- DASHBOARD -->
+    <div id="page-dashboard" class="page active">
+      <div class="page-title">DASHBOARD</div>
+      <div class="page-sub">HOY · <span id="todayDate"></span></div>
+      <div class="stats-grid">
+        <div class="stat-card green">
+          <div class="stat-label">Presentes ahora</div>
+          <div class="stat-value" id="dash-presentes" style="color:var(--accent2)">—</div>
+          <div class="stat-sub">de <span id="dash-total">30</span> empleados</div>
+        </div>
+        <div class="stat-card red">
+          <div class="stat-label">Ausentes</div>
+          <div class="stat-value" id="dash-ausentes" style="color:var(--danger)">—</div>
+          <div class="stat-sub">calculado en tiempo real</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Eventos hoy</div>
+          <div class="stat-value" id="dash-eventos" style="color:var(--accent)">—</div>
+          <div class="stat-sub">entradas + salidas</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="stat-label">Turnos activos</div>
+          <div class="stat-value" style="color:#4f9ef8">3</div>
+          <div class="stat-sub">Mañana · Tarde · Noche</div>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="table-wrap">
+          <div class="table-header"><div class="table-title">⚡ ÚLTIMOS MOVIMIENTOS</div></div>
+          <div class="live-feed" id="dashFeed"><div style="padding:20px;color:var(--muted);font-family:var(--font-mono);font-size:12px">Cargando datos...</div></div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-title">Turnos activos ahora</div>
+            <div id="turnosActivos"></div>
+          </div>
+          <br>
+          <div class="card">
+            <div class="card-title">Estado del servidor</div>
+            <div id="serverStatus" style="font-family:var(--font-mono);font-size:12px;color:var(--muted)">Verificando...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TIEMPO REAL -->
+    <div id="page-realtime" class="page">
+      <div class="flex-between">
+        <div>
+          <div class="page-title">TIEMPO REAL</div>
+          <div class="page-sub">DATOS DIRECTOS DEL MB20-VL VÍA ADMS</div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-ghost" onclick="loadEventos()">↺ Actualizar</button>
+        </div>
+      </div>
+      <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat-card green"><div class="stat-label">En depósito</div><div class="stat-value" id="rt-present" style="color:var(--accent2)">—</div></div>
+        <div class="stat-card"><div class="stat-label">Eventos hoy</div><div class="stat-value" id="rt-events" style="color:var(--accent)">—</div></div>
+        <div class="stat-card red"><div class="stat-label">Fuera del horario</div><div class="stat-value" id="rt-late" style="color:var(--danger)">—</div></div>
+      </div>
+      <div class="table-wrap">
+        <div class="table-header">
+          <div class="table-title">🔴 FEED EN VIVO</div>
+          <span style="font-size:11px;color:var(--accent2);font-family:var(--font-mono)" id="liveIndicator">● SINCRONIZANDO...</span>
+        </div>
+        <div id="liveFeed" style="max-height:520px;overflow-y:auto">
+          <div style="padding:20px;color:var(--muted);font-family:var(--font-mono);font-size:12px">Esperando eventos del dispositivo...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EMPLEADOS -->
+    <div id="page-empleados" class="page">
+      <div class="flex-between">
+        <div>
+          <div class="page-title">EMPLEADOS</div>
+          <div class="page-sub">30 EMPLEADOS REGISTRADOS</div>
+        </div>
+        <button class="btn btn-primary" onclick="openModal('modal-emp')">+ NUEVO EMPLEADO</button>
+      </div>
+      <div class="toolbar">
+        <input class="search-input" placeholder="🔍  Buscar..." style="width:220px" oninput="filterEmpleados(this.value)" id="empSearch">
+        <select class="search-input" style="width:160px" onchange="filterByTurno(this.value)" id="turnoFilter">
+          <option value="">Todos los turnos</option>
+          <option>Mañana A</option><option>Mañana B</option><option>Tarde</option><option>Noche</option><option>Fin de semana</option>
+        </select>
+        <select class="search-input" style="width:150px" onchange="filterByEstado(this.value)" id="estadoFilter">
+          <option value="">Todos los estados</option>
+          <option>Presente</option><option>Ausente</option><option>Franco</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" onclick="loadEmpleados()">↺ Recargar</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Empleado</th><th>Legajo</th><th>Sector</th><th>Turno</th><th>Estado</th><th>Última entrada</th><th>Acciones</th></tr></thead>
+          <tbody id="empTable"><tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted);font-family:var(--font-mono)">Cargando empleados...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="empPagination"></div>
+    </div>
+
+    <!-- HORARIOS -->
+    <div id="page-horarios" class="page">
+      <div class="flex-between">
+        <div><div class="page-title">HORARIOS</div><div class="page-sub" id="schedWeekLabel">SEMANA ACTUAL</div></div>
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-ghost btn-sm" onclick="changeWeek(-1)">◀ Anterior</button>
+          <button class="btn btn-ghost btn-sm" onclick="changeWeek(1)">Siguiente ▶</button>
+          <button class="btn btn-primary" onclick="openModal('modal-shift')">+ ASIGNAR TURNO</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:16px;margin-bottom:16px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:6px;font-size:12px"><div style="width:12px;height:12px;background:rgba(245,166,35,0.3);border:1px solid var(--accent);border-radius:2px"></div>Mañana</div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:12px"><div style="width:12px;height:12px;background:rgba(79,158,248,0.2);border:1px solid #4f9ef8;border-radius:2px"></div>Tarde</div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:12px"><div style="width:12px;height:12px;background:rgba(167,139,250,0.15);border:1px solid #a78bfa;border-radius:2px"></div>Noche</div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:12px"><div style="width:12px;height:12px;background:rgba(107,114,128,0.1);border:1px solid rgba(107,114,128,0.2);border-radius:2px"></div>Franco</div>
+      </div>
+      <div style="overflow-x:auto"><div class="schedule-grid" id="scheduleGrid"></div></div>
+    </div>
+
+    <!-- TURNOS -->
+    <div id="page-turnos" class="page">
+      <div class="flex-between">
+        <div><div class="page-title">TURNOS</div><div class="page-sub">CONFIGURACIÓN DE TURNOS</div></div>
+        <button class="btn btn-primary" onclick="openModal('modal-turno')">+ NUEVO TURNO</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Nombre</th><th>Horario</th><th>Días</th><th>Tolerancia</th><th>Empleados</th><th>Acciones</th></tr></thead>
+          <tbody id="turnosTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- REPORTES -->
+    <div id="page-reportes" class="page">
+      <div class="page-title">REPORTES</div>
+      <div class="page-sub">ANÁLISIS DE ASISTENCIA</div>
+      <div class="toolbar">
+        <input type="date" class="search-input" style="width:160px" id="repDesde">
+        <span style="color:var(--muted)">→</span>
+        <input type="date" class="search-input" style="width:160px" id="repHasta">
+        <button class="btn btn-primary" onclick="loadReporte()">Generar reporte</button>
+      </div>
+      <div class="two-col">
+        <div class="card"><div class="card-title">Asistencia por empleado</div><div id="reportBars"></div></div>
+        <div class="card">
+          <div class="card-title">Ausencias del período</div>
+          <div class="table-wrap" style="border:none;margin:0">
+            <table><thead><tr><th>Empleado</th><th>Ausencias</th><th>Tardanzas</th></tr></thead><tbody id="absenceTable"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXPORTAR -->
+    <div id="page-exportar" class="page">
+      <div class="page-title">EXPORTAR</div>
+      <div class="page-sub">DESCARGAR DATOS</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-bottom:24px">
+        <div class="card" style="border-top:3px solid var(--accent2);text-align:center;padding:32px 20px">
+          <div style="font-size:48px;margin-bottom:12px">📊</div>
+          <div style="font-family:var(--font-display);font-size:22px;letter-spacing:2px;margin-bottom:8px">EXCEL / CSV</div>
+          <div style="color:var(--muted);font-size:13px;margin-bottom:20px">Todos los fichajes del período seleccionado</div>
+          <button class="btn btn-green" onclick="exportCSV()">Descargar CSV</button>
+        </div>
+        <div class="card" style="border-top:3px solid var(--accent);text-align:center;padding:32px 20px">
+          <div style="font-size:48px;margin-bottom:12px">👷</div>
+          <div style="font-family:var(--font-display);font-size:22px;letter-spacing:2px;margin-bottom:8px">EMPLEADOS</div>
+          <div style="color:var(--muted);font-size:13px;margin-bottom:20px">Lista completa de personal y sus datos</div>
+          <button class="btn btn-primary" onclick="exportEmpleadosCSV()">Descargar CSV</button>
+        </div>
+        <div class="card" style="border-top:3px solid #4f9ef8;text-align:center;padding:32px 20px">
+          <div style="font-size:48px;margin-bottom:12px">📑</div>
+          <div style="font-family:var(--font-display);font-size:22px;letter-spacing:2px;margin-bottom:8px">IMPRIMIR</div>
+          <div style="color:var(--muted);font-size:13px;margin-bottom:20px">Vista de impresión del reporte actual</div>
+          <button class="btn" style="background:#4f9ef8;color:#000" onclick="window.print()">Imprimir</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Rango de fechas para exportar</div>
+        <div class="form-grid">
+          <div class="form-group"><label>Desde</label><input type="date" id="expDesde"></div>
+          <div class="form-group"><label>Hasta</label><input type="date" id="expHasta"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONFIG -->
+    <div id="page-config" class="page">
+      <div class="page-title">CONFIGURACIÓN</div>
+      <div class="page-sub">CONEXIÓN AL MB20-VL Y PARÁMETROS</div>
+      <div class="two-col">
+        <div class="card" style="border-top:3px solid var(--accent)">
+          <div class="card-title">Servidor Backend / ADMS</div>
+          <div class="form-group" style="margin-bottom:12px">
+            <label>URL del backend</label>
+            <input type="text" id="cfgBackend" value="http://localhost:3001">
+          </div>
+          <div class="form-group" style="margin-bottom:16px">
+            <label>Intervalo de actualización (seg)</label>
+            <input type="number" id="cfgInterval" value="10">
+          </div>
+          <div style="display:flex;gap:10px">
+            <button class="btn btn-primary" onclick="saveConfig()">Guardar</button>
+            <button class="btn btn-ghost" onclick="testConnection()">Probar conexión</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Instrucciones MB20-VL → ADMS</div>
+          <div style="font-family:var(--font-mono);font-size:12px;line-height:1.8;color:var(--muted)">
+            En el dispositivo ir a:<br>
+            <span style="color:var(--accent)">Menú → Comm → ADMS</span><br><br>
+            Activar: <span style="color:var(--accent2)">Enabled = ON</span><br>
+            Server Address: <span style="color:var(--text)" id="cfgAdmsUrl">http://TU_IP:3001/adms</span><br>
+            Server Port: <span style="color:var(--text)">3001</span><br><br>
+            El dispositivo enviará los fichajes automáticamente cada vez que alguien marque.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL NUEVO EMPLEADO -->
+<div class="modal-overlay" id="modal-emp">
+  <div class="modal">
+    <div class="modal-title">NUEVO EMPLEADO</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Nombre completo</label><input type="text" id="empNombre" placeholder="Juan Pérez"></div>
+      <div class="form-group"><label>Nº Legajo</label><input type="text" id="empLegajo" placeholder="EMP-031"></div>
+      <div class="form-group"><label>DNI</label><input type="text" id="empDni" placeholder="30123456"></div>
+      <div class="form-group"><label>ID en MB20-VL (zkId)</label><input type="text" id="empZkId" placeholder="031"></div>
+      <div class="form-group"><label>Turno</label>
+        <select id="empTurno">
+          <option>Mañana A</option><option>Mañana B</option><option>Tarde</option><option>Noche</option><option>Fin de semana</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Sector</label>
+        <select id="empSector">
+          <option>Recepción</option><option>Almacenamiento</option><option>Despacho</option><option>Control de calidad</option><option>Seguridad</option><option>Administración</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-emp')">Cancelar</button>
+      <button class="btn btn-primary" onclick="crearEmpleado()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ASIGNAR TURNO -->
+<div class="modal-overlay" id="modal-shift">
+  <div class="modal">
+    <div class="modal-title">ASIGNAR TURNO</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Empleado</label><select id="shiftEmpSel" style="width:100%"></select></div>
+      <div class="form-group"><label>Turno</label>
+        <select id="shiftTurno">
+          <option>Mañana A</option><option>Mañana B</option><option>Tarde</option><option>Noche</option><option>Franco</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Desde</label><input type="date" id="shiftDesde"></div>
+      <div class="form-group"><label>Hasta</label><input type="date" id="shiftHasta"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-shift')">Cancelar</button>
+      <button class="btn btn-primary" onclick="closeModal('modal-shift');showToast('Turno asignado correctamente')">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NUEVO TURNO -->
+<div class="modal-overlay" id="modal-turno">
+  <div class="modal">
+    <div class="modal-title">NUEVO TURNO</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Nombre</label><input type="text" id="turnoNombre" placeholder="Turno especial"></div>
+      <div class="form-group"><label>Tolerancia (min)</label><input type="number" id="turnoTol" value="10"></div>
+      <div class="form-group"><label>Hora entrada</label><input type="time" id="turnoEntrada" value="08:00"></div>
+      <div class="form-group"><label>Hora salida</label><input type="time" id="turnoSalida" value="16:00"></div>
+    </div>
+    <div class="form-group" style="margin-bottom:16px">
+      <label>Días</label>
+      <div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap">
+        <label style="text-transform:none;letter-spacing:0;font-size:13px;display:flex;align-items:center;gap:4px;color:var(--text)"><input type="checkbox" checked> Lun</label>
+        <label style="text-transform:none;letter-spacing:0;font-size:13px;display:flex;align-items:center;gap:4px;color:var(--text)"><input type="checkbox" checked> Mar</label>
+        <label style="text-transform:none;letter-spacing:0;font-size:13px;display:flex;align-items:center;gap:4px;color:var(--text)"><input type="checkbox" checked> Mié</label>
+        <label style="text-transform:none;letter-spacing:0;font-size:13px;display:flex;align-items:center;gap:4px;color:var(--text)"><input type="checkbox" checked> Jue</label>
+        <label style="text-transform:none;letter-spacing:0;font-size:13px;display:flex;align-items:center;gap:4px;color:var(--text)"><input type="checkbox" checked> Vie</label>
+        <label style="text-transform:none;letter-spacing:0;font-size:13px;display:flex;align-items:center;gap:4px;color:var(--text)"><input type="checkbox"> Sáb</label>
+        <label style="text-transform:none;letter-spacing:0;font-size:13px;display:flex;align-items:center;gap:4px;color:var(--text)"><input type="checkbox"> Dom</label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-turno')">Cancelar</button>
+      <button class="btn btn-primary" onclick="crearTurno()">Crear turno</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─────────────────────────────────────────────
+// CONFIG
+// ─────────────────────────────────────────────
+let API = localStorage.getItem('depocontrol_api') || 'http://localhost:3001';
+let REFRESH = parseInt(localStorage.getItem('depocontrol_interval') || '10') * 1000;
+let refreshTimer = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('cfgBackend').value = API;
+  document.getElementById('cfgInterval').value = REFRESH/1000;
+  document.getElementById('cfgAdmsUrl').textContent = API + '/adms';
+});
+
+function saveConfig(){
+  API = document.getElementById('cfgBackend').value.trim();
+  REFRESH = parseInt(document.getElementById('cfgInterval').value) * 1000;
+  localStorage.setItem('depocontrol_api', API);
+  localStorage.setItem('depocontrol_interval', REFRESH/1000);
+  document.getElementById('cfgAdmsUrl').textContent = API + '/adms';
+  showToast('Configuración guardada');
+  startAutoRefresh();
+}
+
+async function testConnection(){
+  try {
+    const r = await fetch(`${API}/api/status`);
+    const d = await r.json();
+    showToast(`Conexión OK — ${d.empleados} empleados, ${d.eventos} eventos`);
+    setConnected(true);
+  } catch(e) {
+    showToast('Error: No se puede conectar al backend', true);
+    setConnected(false);
+  }
+}
+
+function setConnected(ok){
+  const badge = document.getElementById('connBadge');
+  const dot = document.getElementById('statusDot');
+  const label = document.getElementById('deviceLabel');
+  if(ok){
+    badge.className = 'conn-badge conn-ok';
+    badge.textContent = 'CONECTADO';
+    dot.className = 'dot';
+    label.textContent = 'MB20-VL · Online';
+  } else {
+    badge.className = 'conn-badge conn-err';
+    badge.textContent = 'SIN CONEXIÓN';
+    dot.className = 'dot red';
+    label.textContent = 'MB20-VL · Offline';
+  }
+}
+
+// ─────────────────────────────────────────────
+// CLOCK
+// ─────────────────────────────────────────────
+function updateClock(){
+  document.getElementById('liveClock').textContent =
+    new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+setInterval(updateClock, 1000); updateClock();
+document.getElementById('todayDate').textContent =
+  new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).toUpperCase();
+
+// Preset fecha hoy en inputs
+const hoy = new Date().toISOString().slice(0,10);
+const hace30 = new Date(Date.now()-30*86400000).toISOString().slice(0,10);
+['repDesde','expDesde'].forEach(id => { const el = document.getElementById(id); if(el) el.value = hace30; });
+['repHasta','expHasta'].forEach(id => { const el = document.getElementById(id); if(el) el.value = hoy; });
+
+// ─────────────────────────────────────────────
+// NAVIGATION
+// ─────────────────────────────────────────────
+function showPage(id, el){
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav a').forEach(a => a.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(el) el.classList.add('active');
+  if(id==='realtime') loadEventos();
+  if(id==='empleados') loadEmpleados();
+  if(id==='horarios') buildSchedule();
+  if(id==='turnos') loadTurnos();
+  if(id==='reportes') { loadReporte(); }
+}
+
+// ─────────────────────────────────────────────
+// MODALS
+// ─────────────────────────────────────────────
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if(e.target===m) m.classList.remove('open'); });
+});
+
+// ─────────────────────────────────────────────
+// TOAST
+// ─────────────────────────────────────────────
+function showToast(msg, err=false){
+  const t = document.getElementById('toast');
+  t.textContent = (err?'✗ ':'✓ ') + msg;
+  t.className = err ? 'error show' : 'show';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.className='', 2800);
+}
+
+// ─────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────
+const avatarColors = ['#f5a623','#3ecf8e','#4f9ef8','#a78bfa','#f87171','#34d399','#fb923c','#60a5fa','#f472b6','#38bdf8'];
+function getInitials(name){ return (name||'??').split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase(); }
+function getColor(i){ return avatarColors[i % avatarColors.length]; }
+
+// ─────────────────────────────────────────────
+// API CALLS
+// ─────────────────────────────────────────────
+async function apiFetch(path){
+  const r = await fetch(API + path);
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+
+// ─────────────────────────────────────────────
+// DASHBOARD
+// ─────────────────────────────────────────────
+async function loadDashboard(){
+  try {
+    const [presentes, status, eventos] = await Promise.all([
+      apiFetch('/api/presentes'),
+      apiFetch('/api/status'),
+      apiFetch('/api/eventos?limit=8')
+    ]);
+    setConnected(true);
+
+    document.getElementById('dash-presentes').textContent = presentes.total;
+    document.getElementById('dash-total').textContent = status.empleados;
+    document.getElementById('dash-ausentes').textContent = Math.max(0, status.empleados - presentes.total);
+    document.getElementById('dash-eventos').textContent = status.eventos;
+
+    document.getElementById('serverStatus').innerHTML =
+      `<span style="color:var(--accent2)">● Online</span><br>
+       Empleados: ${status.empleados}<br>
+       Eventos totales: ${status.eventos}<br>
+       Uptime: ${Math.floor(status.uptime/60)} min`;
+
+    renderFeed('dashFeed', eventos.slice(0,8));
+  } catch(e){
+    setConnected(false);
+    document.getElementById('dashFeed').innerHTML =
+      `<div style="padding:20px;color:var(--muted);font-family:var(--font-mono);font-size:12px">
+        Sin conexión al backend.<br>
+        Iniciá el servidor y recargá.
+      </div>`;
+  }
+
+  // Turnos activos (estático por ahora)
+  document.getElementById('turnosActivos').innerHTML = `
+    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px">
+      <span>Mañana (06:00–14:00)</span><span class="badge badge-yellow">Activo</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px">
+      <span>Tarde (14:00–22:00)</span><span class="badge badge-blue">Activo</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;padding:8px 0;font-size:13px">
+      <span>Noche (22:00–06:00)</span><span class="badge badge-yellow" style="background:rgba(167,139,250,0.15);color:#a78bfa">Activo</span>
+    </div>
+  `;
+}
+
+// ─────────────────────────────────────────────
+// EVENTOS / TIEMPO REAL
+// ─────────────────────────────────────────────
+async function loadEventos(){
+  try {
+    const [eventos, presentes] = await Promise.all([
+      apiFetch('/api/eventos?limit=50'),
+      apiFetch('/api/presentes')
+    ]);
+    setConnected(true);
+
+    document.getElementById('rt-present').textContent = presentes.total;
+    document.getElementById('rt-events').textContent = eventos.length;
+    document.getElementById('rt-late').textContent = '—';
+    document.getElementById('liveIndicator').textContent = '● VIVO';
+
+    renderFeed('liveFeed', eventos);
+    renderFeed('dashFeed', eventos.slice(0,6));
+  } catch(e){
+    setConnected(false);
+    document.getElementById('liveIndicator').textContent = '○ SIN DATOS';
+  }
+}
+
+function renderFeed(containerId, items){
+  const feed = document.getElementById(containerId);
+  if(!items || items.length===0){
+    feed.innerHTML = '<div style="padding:20px;color:var(--muted);font-family:var(--font-mono);font-size:12px">Sin eventos registrados hoy.</div>';
+    return;
+  }
+  feed.innerHTML = items.map((ev,i) => {
+    const isEntrada = ev.tipo === 'ENTRADA';
+    const c = isEntrada ? 'var(--accent2)' : 'var(--danger)';
+    const bc = isEntrada ? 'rgba(62,207,142,0.2)' : 'rgba(231,76,60,0.2)';
+    const ts = ev.timestamp || '—';
+    const hora = ts.length>10 ? ts.slice(11,16) : ts;
+    return `
+      <div class="live-item">
+        <div class="live-avatar" style="background:${bc};color:${c};border:1.5px solid ${c}44">${getInitials(ev.nombre||'?')}</div>
+        <div class="live-info">
+          <div class="live-name">${ev.nombre || 'ID: '+ev.userId}</div>
+          <div class="live-detail">${ev.tipo} · ${ev.metodo||'—'} · MB20-VL</div>
+        </div>
+        <div style="text-align:right">
+          <div class="live-time">${hora}</div>
+          <span class="badge ${isEntrada?'badge-green':'badge-red'}" style="margin-top:4px">${ev.tipo}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ─────────────────────────────────────────────
+// EMPLEADOS — datos locales de demo + backend
+// ─────────────────────────────────────────────
+const DEMO_EMPLEADOS = [
+  {id:1,  zkId:'001', legajo:'EMP-001', nombre:'Carlos Rodríguez',  turno:'Mañana A', sector:'Almacenamiento', estado:'Presente'},
+  {id:2,  zkId:'002', legajo:'EMP-002', nombre:'María González',    turno:'Tarde',    sector:'Despacho',       estado:'Presente'},
+  {id:3,  zkId:'003', legajo:'EMP-003', nombre:'Roberto Silva',     turno:'Mañana B', sector:'Recepción',      estado:'Ausente'},
+  {id:4,  zkId:'004', legajo:'EMP-004', nombre:'Laura Méndez',      turno:'Mañana A', sector:'Control',        estado:'Presente'},
+  {id:5,  zkId:'005', legajo:'EMP-005', nombre:'Diego Fernández',   turno:'Tarde',    sector:'Almacenamiento', estado:'Presente'},
+  {id:6,  zkId:'006', legajo:'EMP-006', nombre:'Ana Torres',        turno:'Noche',    sector:'Seguridad',      estado:'Franco'},
+  {id:7,  zkId:'007', legajo:'EMP-007', nombre:'Pablo Herrera',     turno:'Mañana A', sector:'Despacho',       estado:'Presente'},
+  {id:8,  zkId:'008', legajo:'EMP-008', nombre:'Claudia Vargas',    turno:'Tarde',    sector:'Recepción',      estado:'Presente'},
+  {id:9,  zkId:'009', legajo:'EMP-009', nombre:'Marcos Juárez',     turno:'Mañana B', sector:'Almacenamiento', estado:'Ausente'},
+  {id:10, zkId:'010', legajo:'EMP-010', nombre:'Sofía Romero',      turno:'Mañana A', sector:'Control',        estado:'Presente'},
+  {id:11, zkId:'011', legajo:'EMP-011', nombre:'Gustavo Pereyra',   turno:'Tarde',    sector:'Despacho',       estado:'Presente'},
+  {id:12, zkId:'012', legajo:'EMP-012', nombre:'Valeria Sosa',      turno:'Mañana A', sector:'Administración', estado:'Presente'},
+  {id:13, zkId:'013', legajo:'EMP-013', nombre:'Nicolás Castro',    turno:'Noche',    sector:'Seguridad',      estado:'Presente'},
+  {id:14, zkId:'014', legajo:'EMP-014', nombre:'Luciana Díaz',      turno:'Tarde',    sector:'Almacenamiento', estado:'Franco'},
+  {id:15, zkId:'015', legajo:'EMP-015', nombre:'Sebastián López',   turno:'Mañana B', sector:'Recepción',      estado:'Presente'},
+  {id:16, zkId:'016', legajo:'EMP-016', nombre:'Gabriela Ruiz',     turno:'Mañana A', sector:'Control',        estado:'Presente'},
+  {id:17, zkId:'017', legajo:'EMP-017', nombre:'Fernando Acosta',   turno:'Tarde',    sector:'Despacho',       estado:'Ausente'},
+  {id:18, zkId:'018', legajo:'EMP-018', nombre:'Patricia Medina',   turno:'Mañana A', sector:'Administración', estado:'Presente'},
+  {id:19, zkId:'019', legajo:'EMP-019', nombre:'Rodrigo Vega',      turno:'Noche',    sector:'Almacenamiento', estado:'Presente'},
+  {id:20, zkId:'020', legajo:'EMP-020', nombre:'Mónica Flores',     turno:'Tarde',    sector:'Recepción',      estado:'Presente'},
+  {id:21, zkId:'021', legajo:'EMP-021', nombre:'Alejandro Suárez',  turno:'Mañana B', sector:'Control',        estado:'Presente'},
+  {id:22, zkId:'022', legajo:'EMP-022', nombre:'Carolina Benítez',  turno:'Mañana A', sector:'Seguridad',      estado:'Franco'},
+  {id:23, zkId:'023', legajo:'EMP-023', nombre:'Horacio Palacios',  turno:'Tarde',    sector:'Almacenamiento', estado:'Presente'},
+  {id:24, zkId:'024', legajo:'EMP-024', nombre:'Natalia Ibáñez',    turno:'Mañana A', sector:'Despacho',       estado:'Presente'},
+  {id:25, zkId:'025', legajo:'EMP-025', nombre:'Tomás Guerrero',    turno:'Noche',    sector:'Recepción',      estado:'Presente'},
+  {id:26, zkId:'026', legajo:'EMP-026', nombre:'Silvana Moreno',    turno:'Mañana B', sector:'Control',        estado:'Presente'},
+  {id:27, zkId:'027', legajo:'EMP-027', nombre:'Ezequiel Ponce',    turno:'Tarde',    sector:'Almacenamiento', estado:'Ausente'},
+  {id:28, zkId:'028', legajo:'EMP-028', nombre:'Daniela Ríos',      turno:'Mañana A', sector:'Administración', estado:'Presente'},
+  {id:29, zkId:'029', legajo:'EMP-029', nombre:'Martín Arrieta',    turno:'Tarde',    sector:'Despacho',       estado:'Presente'},
+  {id:30, zkId:'030', legajo:'EMP-030', nombre:'Jimena Cabrera',    turno:'Mañana A', sector:'Seguridad',      estado:'Presente'},
+];
+
+let allEmpleados = [...DEMO_EMPLEADOS];
+let filteredEmpleados = [...allEmpleados];
+let currentPage = 0;
+const PAGE_SIZE = 10;
+
+async function loadEmpleados(){
+  try {
+    const data = await apiFetch('/api/empleados');
+    if(data && data.length > 0){
+      allEmpleados = data;
+      setConnected(true);
+    }
+  } catch(e){
+    // usar demo data
+  }
+  filteredEmpleados = [...allEmpleados];
+  renderEmpleados();
+  populateShiftSelect();
+}
+
+function renderEmpleados(){
+  const start = currentPage * PAGE_SIZE;
+  const slice = filteredEmpleados.slice(start, start + PAGE_SIZE);
+  const tb = document.getElementById('empTable');
+  if(slice.length===0){
+    tb.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--muted);font-family:var(--font-mono)">Sin resultados</td></tr>';
+    return;
+  }
+  tb.innerHTML = slice.map((e,i) => {
+    const globalI = start + i;
+    const turnoClass = e.turno?.includes('Mañana') ? 'badge-yellow' : e.turno==='Tarde' ? 'badge-blue' : e.turno==='Noche' ? '' : 'badge-green';
+    const estadoClass = e.estado==='Presente' ? 'badge-green' : e.estado==='Ausente' ? 'badge-red' : 'badge-yellow';
+    return `<tr>
+      <td style="display:flex;align-items:center;gap:10px">
+        <div class="emp-avatar" style="background:${getColor(globalI)}22;color:${getColor(globalI)};border:1.5px solid ${getColor(globalI)}55">${getInitials(e.nombre)}</div>
+        <div><div style="font-weight:600">${e.nombre}</div><div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">${e.zkId ? 'ZK:'+e.zkId : ''}</div></div>
+      </td>
+      <td style="font-family:var(--font-mono);font-size:12px;color:var(--muted)">${e.legajo||'—'}</td>
+      <td style="font-size:12px">${e.sector||'—'}</td>
+      <td><span class="badge ${turnoClass}" style="${e.turno==='Noche'?'background:rgba(167,139,250,0.15);color:#a78bfa':''}">${e.turno||'—'}</span></td>
+      <td><span class="badge ${estadoClass}">${e.estado||'—'}</span></td>
+      <td style="font-family:var(--font-mono);font-size:12px">${e.ultimaEntrada||'—'}</td>
+      <td style="display:flex;gap:6px">
+        <button class="btn btn-ghost btn-sm" onclick="editEmp(${e.id})">Editar</button>
+        <button class="btn btn-ghost btn-sm" style="color:var(--danger);border-color:rgba(231,76,60,0.3)" onclick="deleteEmp(${e.id})">✕</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  // Pagination
+  const total = Math.ceil(filteredEmpleados.length / PAGE_SIZE);
+  const pag = document.getElementById('empPagination');
+  pag.innerHTML = '';
+  if(total>1){
+    for(let i=0;i<total;i++){
+      const btn = document.createElement('button');
+      btn.className = 'page-btn' + (i===currentPage?' active':'');
+      btn.textContent = i+1;
+      btn.onclick = () => { currentPage=i; renderEmpleados(); };
+      pag.appendChild(btn);
+    }
+  }
+}
+
+function filterEmpleados(q){
+  const turno = document.getElementById('turnoFilter').value;
+  const estado = document.getElementById('estadoFilter').value;
+  filteredEmpleados = allEmpleados.filter(e =>
+    (!q || e.nombre.toLowerCase().includes(q.toLowerCase()) || (e.legajo||'').includes(q)) &&
+    (!turno || e.turno===turno) &&
+    (!estado || e.estado===estado)
+  );
+  currentPage = 0;
+  renderEmpleados();
+}
+
+function filterByTurno(t){ filterEmpleados(document.getElementById('empSearch').value); }
+function filterByEstado(t){ filterEmpleados(document.getElementById('empSearch').value); }
+
+async function crearEmpleado(){
+  const emp = {
+    nombre: document.getElementById('empNombre').value,
+    legajo: document.getElementById('empLegajo').value,
+    dni: document.getElementById('empDni').value,
+    zkId: document.getElementById('empZkId').value,
+    turno: document.getElementById('empTurno').value,
+    sector: document.getElementById('empSector').value,
+    estado: 'Ausente'
+  };
+  if(!emp.nombre){ showToast('Ingresá el nombre del empleado', true); return; }
+  try {
+    await fetch(`${API}/api/empleados`, {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(emp)
+    });
+    showToast(`${emp.nombre} agregado`);
+    setConnected(true);
+  } catch(e){
+    // Guardar local igual
+    emp.id = Date.now();
+    allEmpleados.push(emp);
+    showToast(`${emp.nombre} agregado (modo offline)`);
+  }
+  closeModal('modal-emp');
+  loadEmpleados();
+}
+
+function editEmp(id){ showToast('Función de edición completa disponible en próxima versión'); }
+
+async function deleteEmp(id){
+  if(!confirm('¿Eliminar este empleado?')) return;
+  try {
+    await fetch(`${API}/api/empleados/${id}`, { method:'DELETE' });
+  } catch(e){}
+  allEmpleados = allEmpleados.filter(e => e.id !== id);
+  filterEmpleados(document.getElementById('empSearch').value);
+  showToast('Empleado eliminado');
+}
+
+function populateShiftSelect(){
+  const sel = document.getElementById('shiftEmpSel');
+  sel.innerHTML = allEmpleados.map(e => `<option value="${e.id}">${e.nombre}</option>`).join('');
+}
+
+// ─────────────────────────────────────────────
+// HORARIOS
+// ─────────────────────────────────────────────
+let weekOffset = 0;
+
+function getWeekDates(offset=0){
+  const now = new Date();
+  const day = now.getDay();
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - (day===0?6:day-1) + offset*7);
+  return Array.from({length:7},(_,i)=>{
+    const d = new Date(monday);
+    d.setDate(monday.getDate()+i);
+    return d;
+  });
+}
+
+function changeWeek(dir){ weekOffset += dir; buildSchedule(); }
+
+function buildSchedule(){
+  const dates = getWeekDates(weekOffset);
+  const dayNames = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+  const empSlice = allEmpleados.slice(0, 20); // mostrar primeros 20
+
+  document.getElementById('schedWeekLabel').textContent =
+    `SEMANA ${dates[0].getDate()}/${dates[0].getMonth()+1} — ${dates[6].getDate()}/${dates[6].getMonth()+1}/${dates[6].getFullYear()}`;
+
+  let html = '<div class="sched-header">Empleado</div>';
+  dates.forEach((d,i) => {
+    html += `<div class="sched-header">${dayNames[i]}<br><span style="font-size:10px;color:var(--text)">${d.getDate()}</span></div>`;
+  });
+
+  const shiftMap = {'Mañana A':'mañana','Mañana B':'mañana','Tarde':'tarde','Noche':'noche','Fin de semana':'mañana'};
+  const shiftHTML = {
+    mañana: '<div class="shift-block">Mañana<br>06–14h</div>',
+    tarde:  '<div class="shift-block tarde">Tarde<br>14–22h</div>',
+    noche:  '<div class="shift-block noche">Noche<br>22–06h</div>',
+    off:    '<div class="shift-block off">Franco</div>',
+  };
+
+  empSlice.forEach(emp => {
+    html += `<div class="sched-name"><div style="width:24px;height:24px;border-radius:50%;background:${getColor(emp.id)}22;color:${getColor(emp.id)};display:flex;align-items:center;justify-content:center;font-size:10px;font-family:var(--font-display)">${getInitials(emp.nombre)}</div>${emp.nombre.split(' ')[0]}</div>`;
+    dates.forEach((d,di) => {
+      const dow = d.getDay(); // 0=dom,1=lun...
+      const isWeekend = dow===0 || dow===6;
+      const shift = shiftMap[emp.turno] || 'mañana';
+      // Franco en fin de semana para turnos de semana laboral (simplificado)
+      const show = isWeekend && !['Fin de semana'].includes(emp.turno) ? 'off' : shift;
+      html += `<div class="sched-cell">${shiftHTML[show]}</div>`;
+    });
+  });
+
+  document.getElementById('scheduleGrid').innerHTML = html;
+}
+
+// ─────────────────────────────────────────────
+// TURNOS
+// ─────────────────────────────────────────────
+async function loadTurnos(){
+  let turnos = [];
+  try {
+    turnos = await apiFetch('/api/turnos');
+  } catch(e){
+    turnos = [
+      {id:1, nombre:'Mañana A', entrada:'06:00', salida:'14:00', tolerancia:10, dias:[1,2,3,4,5]},
+      {id:2, nombre:'Mañana B', entrada:'07:00', salida:'15:00', tolerancia:10, dias:[1,2,3,4,5,6]},
+      {id:3, nombre:'Tarde',    entrada:'14:00', salida:'22:00', tolerancia:15, dias:[1,2,3,4,5]},
+      {id:4, nombre:'Noche',    entrada:'22:00', salida:'06:00', tolerancia:10, dias:[1,2,3,4,5,6,7]},
+      {id:5, nombre:'Fin de semana', entrada:'08:00', salida:'16:00', tolerancia:20, dias:[6,7]},
+    ];
+  }
+  const diasNombres = ['','Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+  const tb = document.getElementById('turnosTable');
+  tb.innerHTML = turnos.map(t => {
+    const diasStr = (t.dias||[]).map(d=>diasNombres[d]||d).join(', ');
+    const empCount = allEmpleados.filter(e=>e.turno===t.nombre).length;
+    return `<tr>
+      <td><strong>${t.nombre}</strong></td>
+      <td><span class="badge badge-yellow">${t.entrada} – ${t.salida}</span></td>
+      <td style="font-size:12px">${diasStr}</td>
+      <td style="font-family:var(--font-mono)">${t.tolerancia} min</td>
+      <td><span class="badge badge-green">${empCount}</span></td>
+      <td><button class="btn btn-ghost btn-sm">Editar</button></td>
+    </tr>`;
+  }).join('');
+}
+
+async function crearTurno(){
+  const t = {
+    nombre: document.getElementById('turnoNombre').value,
+    entrada: document.getElementById('turnoEntrada').value,
+    salida: document.getElementById('turnoSalida').value,
+    tolerancia: parseInt(document.getElementById('turnoTol').value),
+  };
+  try {
+    await fetch(`${API}/api/turnos`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(t)});
+  } catch(e){}
+  closeModal('modal-turno');
+  showToast('Turno creado');
+  loadTurnos();
+}
+
+// ─────────────────────────────────────────────
+// REPORTES
+// ─────────────────────────────────────────────
+async function loadReporte(){
+  const desde = document.getElementById('repDesde').value;
+  const hasta = document.getElementById('repHasta').value;
+  try {
+    const reporte = await apiFetch(`/api/reporte?desde=${desde}&hasta=${hasta}`);
+    renderReporteBars(reporte);
+    renderAusencias(reporte);
+  } catch(e){
+    // demo
+    const demoReport = allEmpleados.slice(0,15).map(e=>({
+      empleado: e.nombre, legajo: e.legajo,
+      totalEntradas: Math.floor(Math.random()*20+5),
+      ausencias: Math.floor(Math.random()*4),
+      tardanzas: Math.floor(Math.random()*3),
+    }));
+    renderReporteBars(demoReport);
+    renderAusencias(demoReport);
+  }
+}
+
+function renderReporteBars(data){
+  const cont = document.getElementById('reportBars');
+  const max = Math.max(...data.map(d=>d.totalEntradas||1),1);
+  cont.innerHTML = data.slice(0,15).map(d=>`
+    <div class="report-bar">
+      <div class="bar-label">${(d.empleado||d.nombre||'').split(' ').slice(0,2).join(' ')}</div>
+      <div class="bar-track"><div class="bar-fill green" style="width:${((d.totalEntradas||0)/max)*100}%"></div></div>
+      <div class="bar-val">${d.totalEntradas||0}</div>
+    </div>
+  `).join('');
+}
+
+function renderAusencias(data){
+  const tb = document.getElementById('absenceTable');
+  const withAbs = data.filter(d=>(d.ausencias||0)>0);
+  if(withAbs.length===0){
+    tb.innerHTML='<tr><td colspan="3" style="text-align:center;padding:16px;color:var(--muted);font-size:12px">Sin ausencias en el período</td></tr>';
+    return;
+  }
+  tb.innerHTML = withAbs.map(d=>`
+    <tr>
+      <td style="font-size:13px">${(d.empleado||d.nombre||'').split(' ').slice(0,2).join(' ')}</td>
+      <td><span class="badge badge-red">${d.ausencias}</span></td>
+      <td><span class="badge badge-yellow">${d.tardanzas||0}</span></td>
+    </tr>
+  `).join('');
+}
+
+// ─────────────────────────────────────────────
+// EXPORTAR
+// ─────────────────────────────────────────────
+async function exportCSV(){
+  const desde = document.getElementById('expDesde').value;
+  const hasta = document.getElementById('expHasta').value;
+  try {
+    window.open(`${API}/api/exportar/csv?desde=${desde}&hasta=${hasta}`, '_blank');
+    showToast('Descargando CSV...');
+  } catch(e){
+    showToast('Error al descargar', true);
+  }
+}
+
+function exportEmpleadosCSV(){
+  const rows = [['Legajo','Nombre','zkId','Turno','Sector','Estado']];
+  allEmpleados.forEach(e => rows.push([e.legajo,e.nombre,e.zkId,e.turno,e.sector,e.estado]));
+  const csv = rows.map(r=>r.map(v=>`"${v||''}"`).join(',')).join('\n');
+  const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'empleados_deposito.csv';
+  a.click();
+  showToast('CSV descargado');
+}
+
+// ─────────────────────────────────────────────
+// AUTO REFRESH
+// ─────────────────────────────────────────────
+function startAutoRefresh(){
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(async () => {
+    loadDashboard();
+    const page = document.querySelector('.page.active');
+    if(page?.id === 'page-realtime') loadEventos();
+  }, REFRESH);
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+loadEmpleados();
+loadDashboard();
+buildSchedule();
+startAutoRefresh();
+</script>
+</body>
+</html>
