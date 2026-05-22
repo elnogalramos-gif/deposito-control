@@ -17,7 +17,22 @@ const DB_FILE = path.join(__dirname, 'db.json');
 // Servir el frontend (index.html) desde la misma carpeta
 app.use(express.static(path.join(__dirname)));
 
-app.use(cors());
+// Aceptar HTTP sin redirigir a HTTPS (necesario para MB20-VL)
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') return res.sendStatus(200);
+  next();
+});
+
+// Railway pone esta cabecera cuando viene por HTTPS — la ignoramos para ADMS
+app.use((req, res, next) => {
+  req.isSecure = req.headers['x-forwarded-proto'] === 'https';
+  next();
+});
+
+app.use(cors({ origin: '*' }));
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(bodyParser.text({ type: '*/*' }));
